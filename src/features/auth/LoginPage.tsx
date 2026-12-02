@@ -7,6 +7,7 @@ import { profileById } from '../../config/profiles';
 import { groupById } from '../../config/groups';
 import { Avatar, Toasts } from '../../components/ui';
 import { Logo } from '../../layout/Sidebar';
+import authOperation from '../../api/authOperation';
 
 /** Demonstration sign-in. Any password is accepted for a known demo user; nothing is sent anywhere. */
 export function LoginPage() {
@@ -32,24 +33,60 @@ export function LoginPage() {
     }, 450);
   };
 
-  const submit = (e: FormEvent) => {
+  // const submit = (e: FormEvent) => {
+  //   e.preventDefault();
+  //   setError('');
+  //   if (!email.trim() || !password) {
+  //     setError('Enter your email address and password.');
+  //     return;
+  //   }
+  //   const u = store.state.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+  //   if (!u) {
+  //     setError('We could not find an account with that email address.');
+  //     return;
+  //   }
+  //   if (u.status !== 'Active') {
+  //     setError('This account is inactive. Contact your administrator.');
+  //     return;
+  //   }
+  //   enter(u.id);
+  // };
+
+const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+
     if (!email.trim() || !password) {
-      setError('Enter your email address and password.');
-      return;
+        setError('Enter your email address and password.');
+        return;
     }
-    const u = store.state.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-    if (!u) {
-      setError('We could not find an account with that email address.');
-      return;
+
+    setBusy(true);
+
+    try {
+        // Call AUM login API
+        const response = await authOperation.loginOperation(email.trim(), password);
+
+        console.log("Login Response:", response);
+
+        // Store access token
+        localStorage.setItem("access_token", response.access_token);
+
+        // Redirect to dashboard
+        navigate(from, { replace: true });
+
+    } catch (error) {
+        console.error("Login Error:", error);
+        setError("Login failed. Please check your credentials.");
+    } finally {
+        setBusy(false);
     }
-    if (u.status !== 'Active') {
-      setError('This account is inactive. Contact your administrator.');
-      return;
-    }
-    enter(u.id);
-  };
+};
+
+// Redirect user to FastAPI Microsoft SSO endpoint
+const handleMicrosoftLogin = () => {
+    authOperation.microsoftLoginOperation()
+};
 
   const personas = DEMO_PERSONAS.map((id) => store.state.users.find((x) => x.id === id)!).filter(Boolean);
 
@@ -92,6 +129,21 @@ export function LoginPage() {
             {error && <div className="login-error" role="alert">{error}</div>}
             <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
               {busy ? 'Signing in…' : <>Sign in <ArrowRight size={16} /></>}
+            </button>
+            <button
+              type="button"
+              className="btn btn-microsoft login-submit"
+              onClick={handleMicrosoftLogin}
+              disabled={busy}
+            >
+            <svg width="20" height="20" viewBox="0 0 23 23" aria-hidden="true">
+              <rect x="1" y="1" width="10" height="10" fill="#f25022" />
+              <rect x="12" y="1" width="10" height="10" fill="#7fba00" />
+              <rect x="1" y="12" width="10" height="10" fill="#00a4ef" />
+              <rect x="12" y="12" width="10" height="10" fill="#ffb900" />
+            </svg>
+
+            Sign in with Microsoft
             </button>
           </form>
 
